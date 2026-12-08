@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>bestodo</title>
+<style>
+  :root {
+    --bg: #f3eedf; --fg: #3d3b35; --note: #7d7868; --mute: #a8a290;
+    --proj: #a8481f; --ok: #5f8a3a; --no: #b0554f; --tag: #2f6f9f;
+    --crit: #d9534f55; --high: #e8943a55; --low: #d8c84a55; --today: #2f6f9f33;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1d1a; --fg: #d9d3c3; --note: #9a9484; --mute: #6f6a5d;
+      --proj: #e08a5b; --ok: #8fb568; --no: #c9706a; --tag: #6aa9d8;
+    }
+  }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  header { position: sticky; top: 0; z-index: 1; display: flex; gap: 1rem; align-items: center; max-width: 46rem; margin: 0 auto; padding: .6rem 1rem; background: var(--bg); }
+  #filter { flex: 1; font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--mute); outline: 0; padding: .1rem 0; }
+  #filter:focus { border-color: var(--tag); }
+  #st { color: var(--mute); font-size: .85em; }
+
+  /* Name + mark change with the list state (data-s is set by brand() in app.js). */
+  #brand { display: flex; align-items: center; gap: .4rem; color: var(--note); white-space: nowrap; }
+  #brand svg { width: 1.25em; height: 1.25em; }
+  #brand svg, #brand b { color: var(--c); }
+  #brand svg * { fill: none; stroke: currentColor; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+  #brand .dot { fill: currentColor; }
+  #brand .cut { stroke: var(--bg); }
+  #brand .m { display: none; }
+  #brand[data-s=todo] { --c: var(--note); }
+  #brand[data-s=todue] { --c: var(--proj); }
+  #brand[data-s=overdue] { --c: var(--no); }
+  #brand[data-s=todoing] { --c: var(--tag); }
+  #brand[data-s=todone] { --c: var(--ok); }
+  #brand[data-s=todo] .box { stroke-dasharray: 12 11; }
+  #brand[data-s=todone] .box { fill: currentColor; }
+  #brand[data-s=todue] .m-todue, #brand[data-s=overdue] .m-overdue,
+  #brand[data-s=todoing] .m-todoing, #brand[data-s=todone] .m-todone { display: inline; }
+
+  /* Editor = transparent textarea stacked exactly on a highlighted <pre>. Both must share every text metric. */
+  .ed { position: relative; max-width: 48rem; margin: 0 auto; }
+  #hl, #ta { margin: 0; padding: 1rem 2rem 50vh; box-sizing: border-box; border: 0; font: inherit; letter-spacing: 0; tab-size: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #hl { min-height: 100vh; }
+  #ta { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; overflow: hidden; background: none; color: transparent; caret-color: var(--fg); outline: 0; }
+
+  /* Colour only below: no bold/italic/padding, they would shift glyphs off the textarea's caret. */
+  .l { position: relative; color: var(--note); }
+  .proj { color: var(--proj); }
+  .proj[data-n]::after { content: attr(data-n); position: absolute; right: 0; color: var(--mute); }
+  .todo { color: var(--fg); }
+  .todo .mark { color: var(--tag); }
+  .done, .cancel { color: var(--mute); }
+  .cancel { text-decoration: line-through; }
+  .done .mark { color: var(--ok); }
+  .cancel .mark { color: var(--no); }
+  .tag { color: var(--tag); border-radius: 3px; }
+  .done .tag, .cancel .tag { color: inherit; background: none; box-shadow: none; }
+  .t-critical { background: var(--crit); box-shadow: 0 0 0 2px var(--crit); }
+  .t-high { background: var(--high); box-shadow: 0 0 0 2px var(--high); }
+  .t-low { background: var(--low); box-shadow: 0 0 0 2px var(--low); }
+  .t-today { background: var(--today); box-shadow: 0 0 0 2px var(--today); }
+  .todo .overdue { color: var(--no); text-decoration: underline wavy; }
+  .arch { opacity: .55; }
+  .hide { opacity: .12; }
+
+  #help { position: fixed; right: 1rem; bottom: 1rem; z-index: 2; background: var(--bg); border: 1px solid var(--mute); border-radius: 6px; padding: .3rem .7rem; font-size: .85em; }
+  #help summary { cursor: pointer; color: var(--mute); }
+  #help td { padding: 0 .8rem 0 0; white-space: nowrap; }
+  #help td:first-child { color: var(--proj); }
+</style>
+
+<header>
+  <span id="brand" data-s="todo">
+    <svg viewBox="0 0 96 96" aria-hidden="true">
+      <rect class="box" x="16" y="16" width="64" height="64" rx="16"/>
+      <circle class="m m-todue dot cut" cx="76" cy="20" r="13"/>
+      <g class="m m-overdue"><path d="M48 32v19"/><circle class="dot" cx="48" cy="64" r="2"/></g>
+      <path class="m m-todoing dot" d="M41 35l21 13-21 13z"/>
+      <path class="m m-todone cut" d="M32 49l12 12 21-24"/>
+    </svg>
+    <span><span id="pre">to</span><b id="stem">do</b></span>
+  </span>
+  <input id="filter" placeholder="filter…  ⌘F" aria-label="Filter tasks" autocomplete="off" spellcheck="false">
+  <span id="st" role="status"></span>
+</header>
+<main class="ed">
+  <pre id="hl" aria-hidden="true"></pre>
+  <textarea id="ta" spellcheck="false" autofocus aria-label="Todo list"></textarea>
+</main>
+<details id="help">
+  <summary>keys</summary>
+  <table>
+    <tr><td>⌘ Enter</td><td>new task / turn line into task</td></tr>
+    <tr><td>⌘ D</td><td>done ↔ open</td></tr>
+    <tr><td>⌥ C</td><td>cancel ↔ open</td></tr>
+    <tr><td>⌥ T</td><td>@today</td></tr>
+    <tr><td>⌥ D</td><td>@doing (working on it)</td></tr>
+    <tr><td>⌥ 1 2 3</td><td>@critical @high @low</td></tr>
+    <tr><td>⌥ ↑ ↓</td><td>move line(s)</td></tr>
+    <tr><td>Tab / ⇧Tab</td><td>indent / outdent</td></tr>
+    <tr><td>⌥ A</td><td>archive finished</td></tr>
+    <tr><td>⌘ F · Esc</td><td>filter · clear</td></tr>
+    <tr><td>autosave</td><td>~/bestodo.todo, plain text</td></tr>
+    <tr><td>Name:</td><td>a line ending in ":" is a project</td></tr>
+  </table>
+</details>
+
+<script src="todo.js"></script>
+<script src="app.js"></script>
+</html>
