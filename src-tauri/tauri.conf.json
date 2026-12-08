@@ -1,12 +1,16 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "bestodo",
-  "version": "0.1.0",
-  "identifier": "dev.bestodo.app",
-  "build": { "frontendDist": "../ui" },
+  "productName": "todue",
+  "version": "2.0.0",
+  "identifier": "dev.todue.app",
+  "build": {
+    "frontendDist": "../ui",
+    "beforeDevCommand": "npm run watch",
+    "beforeBuildCommand": "npm run bundle"
+  },
   "app": {
     "withGlobalTauri": true,
-    "windows": [{ "title": "bestodo", "width": 820, "height": 900 }],
+    "windows": [{ "title": "todue", "width": 1280, "height": 860, "minWidth": 520, "minHeight": 400 }],
     "security": {
       "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'"
     }

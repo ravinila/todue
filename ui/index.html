@@ -1,113 +1,227 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>bestodo</title>
+<title>todo</title>
+<link rel="stylesheet" href="dist/app.css">
 <style>
+  /* Tokens. State colours (--s-*) come from the logo canvas; data-theme is set by main.js. */
+  :root[data-theme=dark] {
+    --bg: #0F1218; --panel: #141920; --raise: #1B212B; --line: #262D38;
+    --fg: #E7E9EE; --soft: #C9CED8; --mute: #9AA3B2; --dim: #7D8794;
+    --accent: #8EA2FF; --sel: #2A3358;
+    --s-todo: #A9B4C2; --s-todue: #F5B83D; --s-overdue: #FF6B5E; --s-todoing: #6CA8FF; --s-todone: #4ADE80;
+    --crit-bg: #3A1F1C; --crit-fg: #FF9B80; --high-bg: #33270F; --high-fg: #F5B83D;
+    --today-bg: #1E2547; --plain-bg: #1B212B; --plain-fg: #B4BBC7;
+    --shadow: 0 18px 48px rgba(0, 0, 0, .5);
+    color-scheme: dark;
+  }
+  :root[data-theme=light] {
+    --bg: #FFFFFF; --panel: #F7F8FA; --raise: #ECEEF2; --line: #E1E4EA;
+    --fg: #14171C; --soft: #2A2F38; --mute: #5B6472; --dim: #6B7482;
+    --accent: #4353D6; --sel: #D9DDFB;
+    --s-todo: #5B6472; --s-todue: #A86400; --s-overdue: #C9372C; --s-todoing: #2F6FDB; --s-todone: #1E8E4E;
+    --crit-bg: #FDE8E4; --crit-fg: #B3261E; --high-bg: #FCEFD6; --high-fg: #8A5200;
+    --today-bg: #ECEEFD; --plain-bg: #ECEEF2; --plain-fg: #434B58;
+    --shadow: 0 18px 48px rgba(20, 23, 28, .16);
+    color-scheme: light;
+  }
   :root {
-    --bg: #f3eedf; --fg: #3d3b35; --note: #7d7868; --mute: #a8a290;
-    --proj: #a8481f; --ok: #5f8a3a; --no: #b0554f; --tag: #2f6f9f;
-    --crit: #d9534f55; --high: #e8943a55; --low: #d8c84a55; --today: #2f6f9f33;
-    color-scheme: light dark;
+    --sans: 'Inter Variable', Inter, system-ui, sans-serif;
+    --head: 'Space Grotesk Variable', 'Space Grotesk', var(--sans);
+    --mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Menlo, monospace;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #1e1d1a; --fg: #d9d3c3; --note: #9a9484; --mute: #6f6a5d;
-      --proj: #e08a5b; --ok: #8fb568; --no: #c9706a; --tag: #6aa9d8;
-    }
-  }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-  header { position: sticky; top: 0; z-index: 1; display: flex; gap: 1rem; align-items: center; max-width: 46rem; margin: 0 auto; padding: .6rem 1rem; background: var(--bg); }
-  #filter { flex: 1; font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--mute); outline: 0; padding: .1rem 0; }
-  #filter:focus { border-color: var(--tag); }
-  #st { color: var(--mute); font-size: .85em; }
 
-  /* Name + mark change with the list state (data-s is set by brand() in app.js). */
-  #brand { display: flex; align-items: center; gap: .4rem; color: var(--note); white-space: nowrap; }
-  #brand svg { width: 1.25em; height: 1.25em; }
-  #brand svg, #brand b { color: var(--c); }
-  #brand svg * { fill: none; stroke: currentColor; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
-  #brand .dot { fill: currentColor; }
-  #brand .cut { stroke: var(--bg); }
+  html, body { height: 100%; }
+  body { margin: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); font: 14px/1.4 var(--sans); overflow: hidden; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  kbd { padding: 2px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--fg); font: 12px var(--mono); white-space: nowrap; }
+  .num { font: 12px var(--mono); color: var(--mute); }
+
+  #app { flex: 1; min-height: 0; display: flex; }
+
+  /* ---------- sidebar ---------- */
+  #side { flex: none; width: 244px; box-sizing: border-box; padding: 18px 12px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 22px; overflow-y: auto; }
+  #brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; --c: var(--s-todo); }
+  #brand svg { width: 26px; height: 26px; color: var(--c); }
   #brand .m { display: none; }
-  #brand[data-s=todo] { --c: var(--note); }
-  #brand[data-s=todue] { --c: var(--proj); }
-  #brand[data-s=overdue] { --c: var(--no); }
-  #brand[data-s=todoing] { --c: var(--tag); }
-  #brand[data-s=todone] { --c: var(--ok); }
-  #brand[data-s=todo] .box { stroke-dasharray: 12 11; }
+  #brand .name { font: 500 19px var(--mono); letter-spacing: -.5px; color: var(--dim); }
+  #brand .name b { font-weight: 800; color: var(--c); }
+  #brand[data-s=todue] { --c: var(--s-todue); }
+  #brand[data-s=overdue] { --c: var(--s-overdue); }
+  #brand[data-s=todoing] { --c: var(--s-todoing); }
+  #brand[data-s=todone] { --c: var(--s-todone); }
+  #brand[data-s=todo] .box { stroke-dasharray: 12 11; stroke-linecap: round; }
   #brand[data-s=todone] .box { fill: currentColor; }
   #brand[data-s=todue] .m-todue, #brand[data-s=overdue] .m-overdue,
   #brand[data-s=todoing] .m-todoing, #brand[data-s=todone] .m-todone { display: inline; }
 
-  /* Editor = transparent textarea stacked exactly on a highlighted <pre>. Both must share every text metric. */
-  .ed { position: relative; max-width: 48rem; margin: 0 auto; }
-  #hl, #ta { margin: 0; padding: 1rem 2rem 50vh; box-sizing: border-box; border: 0; font: inherit; letter-spacing: 0; tab-size: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
-  #hl { min-height: 100vh; }
-  #ta { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; overflow: hidden; background: none; color: transparent; caret-color: var(--fg); outline: 0; }
+  #jump { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--mute); text-align: left; }
+  #jump span { flex: 1; }
+  .group { display: flex; flex-direction: column; gap: 2px; }
+  .group h2 { margin: 0; padding: 0 10px 6px; font: 500 12px var(--sans); color: var(--mute); letter-spacing: .04em; text-transform: uppercase; }
+  .item { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--soft); text-align: left; }
+  .item:hover { background: var(--raise); }
+  .item[aria-current=true] { background: var(--raise); color: var(--fg); font-weight: 500; }
+  .item[aria-current=true] svg { color: var(--accent); }
+  .item svg { flex: none; width: 16px; height: 16px; color: var(--mute); }
+  .item .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .label.tagname { font: 13px var(--mono); }
+  .item .num.late { color: var(--s-overdue); }
+  .empty { padding: 0 10px; color: var(--dim); font-size: 13px; }
 
-  /* Colour only below: no bold/italic/padding, they would shift glyphs off the textarea's caret. */
-  .l { position: relative; color: var(--note); }
-  .proj { color: var(--proj); }
-  .proj[data-n]::after { content: attr(data-n); position: absolute; right: 0; color: var(--mute); }
-  .todo { color: var(--fg); }
-  .todo .mark { color: var(--tag); }
-  .done, .cancel { color: var(--mute); }
-  .cancel { text-decoration: line-through; }
-  .done .mark { color: var(--ok); }
-  .cancel .mark { color: var(--no); }
-  .tag { color: var(--tag); border-radius: 3px; }
-  .done .tag, .cancel .tag { color: inherit; background: none; box-shadow: none; }
-  .t-critical { background: var(--crit); box-shadow: 0 0 0 2px var(--crit); }
-  .t-high { background: var(--high); box-shadow: 0 0 0 2px var(--high); }
-  .t-low { background: var(--low); box-shadow: 0 0 0 2px var(--low); }
-  .t-today { background: var(--today); box-shadow: 0 0 0 2px var(--today); }
-  .todo .overdue { color: var(--no); text-decoration: underline wavy; }
-  .arch { opacity: .55; }
-  .hide { opacity: .12; }
+  /* ---------- main ---------- */
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  #bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 28px; border-bottom: 1px solid var(--line); }
+  #title { margin: 0; font: 600 22px var(--head); letter-spacing: -.01em; }
+  #summary { flex: 1; min-width: 120px; color: var(--mute); }
+  #filter { width: 200px; height: 32px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--line); border-radius: 16px; background: none; }
+  #filter::placeholder { color: var(--dim); }
+  #focus { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--mute); }
+  #focus:hover { background: var(--raise); }
+  #scroll { flex: 1; min-height: 0; overflow-y: auto; }
+  #editor { max-width: 840px; margin: 0 auto; padding: 18px 20px 45vh; }
 
-  #help { position: fixed; right: 1rem; bottom: 1rem; z-index: 2; background: var(--bg); border: 1px solid var(--mute); border-radius: 6px; padding: .3rem .7rem; font-size: .85em; }
-  #help summary { cursor: pointer; color: var(--mute); }
-  #help td { padding: 0 .8rem 0 0; white-space: nowrap; }
-  #help td:first-child { color: var(--proj); }
+  /* ---------- editor (CodeMirror) ---------- */
+  #editor .cm-editor { background: none; color: var(--fg); outline: none; }
+  #editor .cm-scroller { font: 14px/1.9 var(--mono); overflow: visible; }
+  #editor .cm-content { padding: 0; caret-color: var(--accent); }
+  #editor .cm-content:focus-visible, #editor .cm-editor.cm-focused { outline: none; }
+  #editor .cm-line { padding: 0 10px 0 4px; border-radius: 8px; color: var(--mute); }
+  #editor .cm-activeLine { background: var(--raise); }
+  #editor .cm-cursor { border-left: 2px solid var(--accent); }
+  #editor .cm-selectionBackground, #editor .cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground { background: var(--sel); }
+  #editor .cm-gutters { background: none; border: 0; color: var(--mute); }
+  #editor .cm-foldGutter .cm-gutterElement { width: 22px; display: flex; align-items: flex-end; justify-content: center; cursor: pointer; }
+  #editor .cm-foldGutter svg { width: 14px; height: 14px; margin-bottom: 9px; }
+  #editor .cm-foldPlaceholder { margin-left: 8px; padding: 0 8px; border: 0; border-radius: 6px; background: var(--raise); color: var(--mute); font: 12px var(--mono); }
+
+  #editor .t-open { color: var(--fg); }
+  #editor .t-done, #editor .t-cancel { color: var(--dim); }
+  #editor .strike { text-decoration: line-through; }
+  #editor .t-arch { opacity: .6; }
+  #editor .t-proj { position: relative; padding-top: 14px; padding-right: 150px; font: 600 17px/1.9 var(--head); color: var(--fg); }
+  #editor .prog { position: absolute; right: 10px; bottom: 0; display: flex; align-items: center; gap: 10px; font: 12px var(--mono); color: var(--mute); }
+  #editor .prog i { display: block; width: 72px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  #editor .prog b { display: block; height: 4px; border-radius: 2px; background: var(--accent); }
+
+  #editor .box { display: inline-block; width: 18px; height: 18px; vertical-align: -4px; cursor: pointer; text-decoration: none; }
+  #editor .box svg { display: block; width: 18px; height: 18px; }
+  #editor .box.b-open { color: var(--mute); }
+  #editor .box.b-done { color: var(--s-todone); }
+  #editor .box.b-cancel { color: var(--dim); }
+
+  #editor .tag { padding: 2px 7px; border-radius: 6px; font-size: 12px; background: var(--plain-bg); color: var(--plain-fg); }
+  #editor .tg-critical { background: var(--crit-bg); color: var(--crit-fg); }
+  #editor .tg-high { background: var(--high-bg); color: var(--high-fg); }
+  #editor .tg-today { background: var(--today-bg); color: var(--accent); }
+  #editor .tg-doing { background: var(--today-bg); color: var(--s-todoing); }
+  #editor .tg-late { background: var(--crit-bg); color: var(--crit-fg); text-decoration: underline wavy; }
+  #editor .t-done .tag, #editor .t-cancel .tag { background: none; color: inherit; padding: 0; text-decoration: none; }
+
+  /* ---------- footer ---------- */
+  #foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 9px 20px; background: var(--panel); border-top: 1px solid var(--line); font-size: 12px; color: var(--mute); }
+  #hints { flex: 1; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+  #hints span { display: flex; align-items: center; gap: 6px; }
+  #path, #status { font-family: var(--mono); }
+  #status.ok { color: var(--s-todone); }
+  #status.bad { color: var(--s-overdue); font-weight: 600; }
+
+  body.focus #side, body.focus #foot, body.focus #filter, body.focus #summary { display: none; }
+  body.focus #bar { border: 0; justify-content: space-between; }
+  @media (max-width: 760px) { #side { display: none; } }
+
+  /* ---------- dialogs ---------- */
+  dialog { padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--fg); box-shadow: var(--shadow); }
+  dialog::backdrop { background: rgba(8, 10, 14, .45); }
+  #palette { width: min(600px, calc(100vw - 32px)); margin-top: 12vh; overflow: hidden; }
+  #pin { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 18px; border-bottom: 1px solid var(--line); }
+  #pin svg { width: 18px; height: 18px; color: var(--mute); }
+  #pq { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 16px; }
+  #plist { max-height: 46vh; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+  #plist h3 { margin: 0; padding: 8px 10px 4px; font: 500 12px var(--sans); color: var(--mute); letter-spacing: .04em; text-transform: uppercase; }
+  .row { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 8px; background: none; text-align: left; }
+  .row[aria-selected=true] { background: var(--today-bg); }
+  .row .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .label.task { font: 13px var(--mono); }
+  .row .sub { color: var(--mute); font-size: 12px; white-space: nowrap; }
+  #pfoot { display: flex; gap: 18px; height: 38px; align-items: center; padding: 0 18px; border-top: 1px solid var(--line); background: var(--panel); font-size: 12px; color: var(--mute); }
+  #pfoot b { font: 12px var(--mono); color: var(--fg); margin-right: 6px; }
+
+  #keys { width: min(720px, calc(100vw - 32px)); max-height: 86vh; }
+  #keys .in { padding: 32px 36px; display: flex; flex-direction: column; gap: 22px; }
+  #keys h2 { margin: 0; font: 600 24px var(--head); }
+  #keys p { margin: 6px 0 0; color: var(--mute); }
+  #kgrid { columns: 2; column-gap: 36px; }
+  #kgrid section { break-inside: avoid; margin-bottom: 20px; }
+  #kgrid h3 { margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); font: 500 12px var(--sans); color: var(--mute); letter-spacing: .04em; text-transform: uppercase; }
+  #kgrid div { display: flex; align-items: center; gap: 8px; min-height: 36px; border-bottom: 1px solid var(--line); }
+  #kgrid div span { flex: 1; }
+  @media (max-width: 620px) { #kgrid { columns: 1; } }
 </style>
+</head>
+<body>
+<div id="app">
+  <nav id="side" aria-label="Views, projects and tags">
+    <div id="brand" data-s="todo">
+      <svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect class="box" x="16" y="16" width="64" height="64" rx="16"/>
+        <circle class="m m-todue" cx="76" cy="20" r="13" fill="currentColor" stroke="var(--panel)" stroke-width="6"/>
+        <path class="m m-overdue" d="M48 32v19"/><circle class="m m-overdue" cx="48" cy="64" r="5" fill="currentColor" stroke="none"/>
+        <path class="m m-todoing" d="M41 35l21 13-21 13z" fill="currentColor" stroke-width="6"/>
+        <path class="m m-todone" d="M32 49l12 12 21-24" stroke="var(--panel)"/>
+      </svg>
+      <span class="name" id="name" aria-live="polite">to<b>do</b></span>
+    </div>
+    <button id="jump">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+      <span>Jump to or run…</span><kbd data-k="⌘K"></kbd>
+    </button>
+    <div class="group" id="views"></div>
+    <div class="group"><h2>Projects</h2><div class="group" id="projects"></div></div>
+    <div class="group"><h2>Tags</h2><div class="group" id="tags"></div></div>
+  </nav>
 
-<header>
-  <span id="brand" data-s="todo">
-    <svg viewBox="0 0 96 96" aria-hidden="true">
-      <rect class="box" x="16" y="16" width="64" height="64" rx="16"/>
-      <circle class="m m-todue dot cut" cx="76" cy="20" r="13"/>
-      <g class="m m-overdue"><path d="M48 32v19"/><circle class="dot" cx="48" cy="64" r="2"/></g>
-      <path class="m m-todoing dot" d="M41 35l21 13-21 13z"/>
-      <path class="m m-todone cut" d="M32 49l12 12 21-24"/>
-    </svg>
-    <span><span id="pre">to</span><b id="stem">do</b></span>
-  </span>
-  <input id="filter" placeholder="filter…  ⌘F" aria-label="Filter tasks" autocomplete="off" spellcheck="false">
-  <span id="st" role="status"></span>
-</header>
-<main class="ed">
-  <pre id="hl" aria-hidden="true"></pre>
-  <textarea id="ta" spellcheck="false" autofocus aria-label="Todo list"></textarea>
-</main>
-<details id="help">
-  <summary>keys</summary>
-  <table>
-    <tr><td>⌘ Enter</td><td>new task / turn line into task</td></tr>
-    <tr><td>⌘ D</td><td>done ↔ open</td></tr>
-    <tr><td>⌥ C</td><td>cancel ↔ open</td></tr>
-    <tr><td>⌥ T</td><td>@today</td></tr>
-    <tr><td>⌥ D</td><td>@doing (working on it)</td></tr>
-    <tr><td>⌥ 1 2 3</td><td>@critical @high @low</td></tr>
-    <tr><td>⌥ ↑ ↓</td><td>move line(s)</td></tr>
-    <tr><td>Tab / ⇧Tab</td><td>indent / outdent</td></tr>
-    <tr><td>⌥ A</td><td>archive finished</td></tr>
-    <tr><td>⌘ F · Esc</td><td>filter · clear</td></tr>
-    <tr><td>autosave</td><td>~/bestodo.todo, plain text</td></tr>
-    <tr><td>Name:</td><td>a line ending in ":" is a project</td></tr>
-  </table>
-</details>
+  <main>
+    <header id="bar">
+      <h1 id="title">All tasks</h1>
+      <span id="summary"></span>
+      <input id="filter" aria-label="Filter tasks by text" autocomplete="off" spellcheck="false">
+      <button id="focus">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>
+        <span>Focus</span><span class="num" data-k="⌘."></span>
+      </button>
+    </header>
+    <div id="scroll"><div id="editor"></div></div>
+  </main>
+</div>
 
-<script src="todo.js"></script>
-<script src="app.js"></script>
+<footer id="foot">
+  <div id="hints"></div>
+  <span id="path"></span>
+  <span id="status" role="status"></span>
+</footer>
+
+<dialog id="palette" aria-label="Command palette">
+  <div id="pin">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+    <input id="pq" aria-label="Type a command, view, project or task" placeholder="Type a command, view, project or task" autocomplete="off" spellcheck="false">
+    <kbd>esc</kbd>
+  </div>
+  <div id="plist" role="listbox"></div>
+  <div id="pfoot"><span><b>↑↓</b>Move</span><span><b>↵</b>Run</span></div>
+</dialog>
+
+<dialog id="keys" aria-labelledby="kh">
+  <div class="in">
+    <div><h2 id="kh">Keyboard shortcuts</h2><p>⌘ runs the big actions, ⌥ changes the line you are on. Press esc to close.</p></div>
+    <div id="kgrid"></div>
+  </div>
+</dialog>
+
+<script src="dist/app.js"></script>
+</body>
 </html>
